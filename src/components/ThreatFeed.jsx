@@ -91,7 +91,7 @@ export default function ThreatFeed() {
               <YAxis
                 type="category"
                 dataKey="ip"
-                width={118}
+                width={104}
                 tick={{ fill: '#c4d3e8', fontSize: 11, fontFamily: 'JetBrains Mono' }}
                 tickLine={false}
                 axisLine={false}
@@ -102,7 +102,7 @@ export default function ThreatFeed() {
           </ResponsiveContainer>
 
           <div className="max-h-[264px] overflow-auto rounded-xl border border-white/[0.06]">
-            <table className="w-full text-left text-[13px]">
+            <table className="w-full min-w-[480px] text-left text-[13px]">
               <thead className="sticky top-0 bg-[#0b1526]/95">
                 <tr className="text-[11px] uppercase tracking-wider text-slate-500">
                   <th className="px-4 py-2.5 font-bold">Attacking IP</th>

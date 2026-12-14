@@ -60,7 +60,7 @@ export default function UploadPanel({
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
         onClick={() => inputRef.current?.click()}
-        className={`mt-4 cursor-pointer rounded-2xl border-2 border-dashed px-6 py-8 text-center transition ${
+        className={`mt-4 cursor-pointer rounded-2xl border-2 border-dashed px-4 py-6 text-center transition sm:px-6 sm:py-8 ${
           dragging
             ? 'border-cyan-300/70 bg-cyan-400/10'
             : 'border-white/12 bg-white/[0.02] hover:border-cyan-300/40 hover:bg-cyan-400/[0.04]'

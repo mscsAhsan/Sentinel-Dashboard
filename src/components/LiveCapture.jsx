@@ -22,13 +22,13 @@ export default function LiveCapture({ live, setUrl, onConnect, onDisconnect }) {
             stream in as flows complete, no CSV upload.
           </p>
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2.5">
+        <div className="flex w-full flex-wrap items-center gap-2.5 sm:ml-auto sm:w-auto">
           <input
             type="text"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             disabled={connected}
-            className="w-52 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-rose-300/50 disabled:opacity-50"
+            className="w-full rounded-xl border border-white/10 sm:w-52 bg-white/[0.04] px-3.5 py-2.5 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-rose-300/50 disabled:opacity-50"
             placeholder="http://127.0.0.1:8765"
           />
           {connected ? (

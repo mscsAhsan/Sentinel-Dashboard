@@ -3,7 +3,7 @@ import Papa from 'papaparse';
 import { Shield, LayoutDashboard, ScanSearch, Bot, Boxes, TriangleAlert, X } from 'lucide-react';
 import Sidebar from './components/Sidebar.jsx';
 import StatCards from './components/StatCards.jsx';
-import { AttacksOverTime, FamilyDonut, TopSourceIps } from './components/Charts.jsx';
+import { AttacksOverTime, FamilyDonut, TopSourceIps, LiveTrafficChart } from './components/Charts.jsx';
 import AlertTable from './components/AlertTable.jsx';
 import DetailDrawer from './components/DetailDrawer.jsx';
 import UploadPanel from './components/UploadPanel.jsx';
@@ -54,6 +54,7 @@ export default function App() {
     agent: null,
     received: 0,
   });
+  const [liveSeries, setLiveSeries] = useState([]);
   const bundleRef = useRef(null);
   const liveTimerRef = useRef(null);
   const liveSinceRef = useRef(0);
@@ -191,16 +192,21 @@ export default function App() {
         Label: '', // live traffic has no ground-truth label
         Timestamp: r._ts ? new Date(r._ts * 1000).toISOString() : r.Timestamp,
       }));
+      let attackCount = 0;
       if (rows.length > 0 && bundleRef.current?.ready) {
         const { verdicts: scored, avgLatencyMs: latency } = await predictRows(rows, bundleRef.current);
         const offset = verdictCountRef.current;
         const shifted = scored.map((v, i) => ({ ...v, id: offset + i }));
+        attackCount = shifted.filter((v) => v.isAttack).length;
         verdictCountRef.current += shifted.length;
         setVerdicts((prev) => [...prev, ...shifted].slice(-20000));
         setRevealedCount(verdictCountRef.current);
         setAvgLatencyMs(latency);
         setLive((l) => ({ ...l, received: l.received + shifted.length }));
       }
+      setLiveSeries((prev) =>
+        [...prev, { t: Date.now(), flows: rows.length, attacks: attackCount }].slice(-90)
+      );
     } catch (e) {
       setLive((l) => ({
         ...l,
@@ -234,6 +240,7 @@ export default function App() {
     setSourceName('Live capture - this PC');
     verdictCountRef.current = 0;
     liveSinceRef.current = 0;
+    setLiveSeries([]);
     setLive((l) => ({ ...l, connected: true, error: null, agent: null, received: 0 }));
     pollLive(baseUrl);
     liveTimerRef.current = setInterval(() => pollLive(baseUrl), 2000);
@@ -318,8 +325,11 @@ export default function App() {
                 onConnect={connectLive}
                 onDisconnect={disconnectLive}
               />
+              {(live.connected || liveSeries.length > 0) && (
+                <LiveTrafficChart series={liveSeries} connected={live.connected} />
+              )}
               <StatCards stats={stats} avgLatencyMs={avgLatencyMs} demo={demo} />
-              {verdicts.length === 0 && (
+              {verdicts.length === 0 && !live.connected && (
                 <div className="glass animate-fadeUp flex flex-wrap items-center gap-4 p-6">
                   <div className="flex-1">
                     <p className="text-base font-extrabold text-white">No traffic analysed yet</p>
@@ -366,6 +376,9 @@ export default function App() {
                 onConnect={connectLive}
                 onDisconnect={disconnectLive}
               />
+              {(live.connected || liveSeries.length > 0) && (
+                <LiveTrafficChart series={liveSeries} connected={live.connected} />
+              )}
               <UploadPanel
                 bundle={bundle}
                 onFile={onFile}

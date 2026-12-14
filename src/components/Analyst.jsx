@@ -49,7 +49,7 @@ export default function Analyst({ revealed, analyst, demo }) {
   };
 
   return (
-    <div className="glass animate-fadeUp flex h-[calc(100vh-190px)] min-h-[540px] flex-col p-5">
+    <div className="glass animate-fadeUp flex h-[calc(100dvh-230px)] min-h-[480px] flex-col p-4 sm:p-5 lg:h-[calc(100vh-190px)]">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-indigo-500 shadow-lg shadow-cyan-500/25">
           <Bot className="h-5 w-5 text-white" />
@@ -88,7 +88,7 @@ export default function Analyst({ revealed, analyst, demo }) {
               {m.role === 'user' ? <User className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
             </div>
             <div
-              className={`max-w-[78%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+              className={`max-w-[85%] whitespace-pre-wrap sm:max-w-[78%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                 m.role === 'user'
                   ? 'bg-indigo-500/20 text-indigo-50 ring-1 ring-indigo-300/25'
                   : 'bg-white/[0.045] text-slate-100 ring-1 ring-white/[0.08]'

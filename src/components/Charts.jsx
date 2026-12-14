@@ -80,10 +80,60 @@ export function AttacksOverTime({ revealed }) {
               </linearGradient>
             </defs>
             <CartesianGrid stroke="rgba(148,184,255,.09)" vertical={false} />
-            <XAxis dataKey="t" tick={{ fill: '#7d8ea8', fontSize: 11 }} tickLine={false} axisLine={false} />
+            <XAxis dataKey="t" tick={{ fill: '#7d8ea8', fontSize: 11 }} tickLine={false} axisLine={false} minTickGap={32} />
             <YAxis tick={{ fill: '#7d8ea8', fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
             <Tooltip contentStyle={tooltipStyle} />
             <Area type="monotone" dataKey="attacks" stroke="#fb4d6d" strokeWidth={2.4} fill="url(#attackFill)" name="Attacks" />
+          </AreaChart>
+        </ResponsiveContainer>
+      )}
+    </Panel>
+  );
+}
+
+export function LiveTrafficChart({ series, connected }) {
+  const data = useMemo(() => {
+    const cutoff = Date.now() - 90000;
+    return series
+      .filter((p) => p.t >= cutoff)
+      .map((p) => ({
+        time: new Date(p.t).toLocaleTimeString([], { minute: '2-digit', second: '2-digit' }),
+        flows: p.flows,
+        attacks: p.attacks,
+      }));
+  }, [series]);
+  const last = data[data.length - 1];
+
+  return (
+    <Panel
+      title="Live traffic from agent"
+      sub={
+        connected
+          ? `Flows and attacks received every 2 seconds${last ? ` - latest: ${last.flows} flows, ${last.attacks} attacks` : ''}`
+          : 'Connect Live Capture to see your PC traffic here in real time'
+      }
+    >
+      {data.length === 0 ? (
+        <Empty text={connected ? 'Waiting for the first completed flows from the agent...' : 'Not connected to the agent'} />
+      ) : (
+        <ResponsiveContainer width="100%" height={220}>
+          <AreaChart data={data} margin={{ top: 6, right: 10, left: -14, bottom: 0 }}>
+            <defs>
+              <linearGradient id="liveFlowsFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.45} />
+                <stop offset="100%" stopColor="#22d3ee" stopOpacity={0.03} />
+              </linearGradient>
+              <linearGradient id="liveAttacksFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#fb4d6d" stopOpacity={0.6} />
+                <stop offset="100%" stopColor="#fb4d6d" stopOpacity={0.03} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid stroke="rgba(148,184,255,.09)" vertical={false} />
+            <XAxis dataKey="time" tick={{ fill: '#7d8ea8', fontSize: 11 }} tickLine={false} axisLine={false} minTickGap={40} />
+            <YAxis tick={{ fill: '#7d8ea8', fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
+            <Tooltip contentStyle={tooltipStyle} />
+            <Area type="monotone" dataKey="flows" stroke="#22d3ee" strokeWidth={2.2} fill="url(#liveFlowsFill)" name="Flows / 2s" isAnimationActive={false} />
+            <Area type="monotone" dataKey="attacks" stroke="#fb4d6d" strokeWidth={2.4} fill="url(#liveAttacksFill)" name="Attacks / 2s" isAnimationActive={false} />
           </AreaChart>
         </ResponsiveContainer>
       )}
@@ -106,18 +156,20 @@ export function FamilyDonut({ revealed }) {
       {data.length === 0 ? (
         <Empty text="No attacks detected yet" />
       ) : (
-        <div className="flex items-center gap-2">
-          <ResponsiveContainer width="58%" height={240}>
-            <PieChart>
-              <Pie data={data} dataKey="value" nameKey="name" innerRadius={62} outerRadius={92} paddingAngle={3} stroke="none">
-                {data.map((d) => (
-                  <Cell key={d.name} fill={familyColor(d.name)} />
-                ))}
-              </Pie>
-              <Tooltip contentStyle={tooltipStyle} />
-            </PieChart>
-          </ResponsiveContainer>
-          <ul className="flex-1 space-y-2">
+        <div className="flex flex-col items-center gap-2 sm:flex-row">
+          <div className="w-full sm:w-[58%]">
+            <ResponsiveContainer width="100%" height={240}>
+              <PieChart>
+                <Pie data={data} dataKey="value" nameKey="name" innerRadius={62} outerRadius={92} paddingAngle={3} stroke="none">
+                  {data.map((d) => (
+                    <Cell key={d.name} fill={familyColor(d.name)} />
+                  ))}
+                </Pie>
+                <Tooltip contentStyle={tooltipStyle} />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <ul className="w-full flex-1 space-y-2 sm:w-auto">
             {data.map((d) => (
               <li key={d.name} className="flex items-center gap-2 text-xs">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ background: familyColor(d.name) }} />
@@ -154,7 +206,7 @@ export function TopSourceIps({ revealed }) {
           <BarChart data={data} layout="vertical" margin={{ top: 0, right: 16, left: 8, bottom: 0 }}>
             <CartesianGrid stroke="rgba(148,184,255,.09)" horizontal={false} />
             <XAxis type="number" tick={{ fill: '#7d8ea8', fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
-            <YAxis type="category" dataKey="ip" width={118} tick={{ fill: '#c4d3e8', fontSize: 11, fontFamily: 'JetBrains Mono' }} tickLine={false} axisLine={false} />
+            <YAxis type="category" dataKey="ip" width={104} tick={{ fill: '#c4d3e8', fontSize: 11, fontFamily: 'JetBrains Mono' }} tickLine={false} axisLine={false} />
             <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'rgba(34,211,238,.06)' }} />
             <Bar dataKey="alerts" fill="#22d3ee" radius={[0, 6, 6, 0]} name="Alerts" />
           </BarChart>

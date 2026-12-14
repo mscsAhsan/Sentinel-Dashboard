@@ -69,7 +69,7 @@ export default function ModelManager({ bundle, reloadModels }) {
                 ) : (
                   <CircleDashed className="h-5 w-5 shrink-0 text-slate-500" />
                 )}
-                <div className="min-w-[220px] flex-1">
+                <div className="min-w-0 flex-1 basis-full sm:basis-auto">
                   <p className="text-sm font-bold text-slate-100">
                     {spec.label}{' '}
                     {!spec.required && <span className="text-[11px] font-semibold text-slate-500">(optional)</span>}
@@ -143,7 +143,7 @@ export default function ModelManager({ bundle, reloadModels }) {
           </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2.5">
-          <div className="relative min-w-[260px] flex-1">
+          <div className="relative min-w-0 flex-1 basis-full sm:basis-auto">
             <input
               type={showKey ? 'text' : 'password'}
               value={key}

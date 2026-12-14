@@ -61,21 +61,21 @@ export default function AlertTable({ revealed, analyst, setAnalyst, onSelect }) 
               {f.label}
             </button>
           ))}
-          <div className="relative">
+          <div className="relative w-full sm:w-auto">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search IP or family"
-              className="w-44 rounded-full border border-white/10 bg-white/[0.04] py-1.5 pl-9 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-300/50"
+              className="w-full rounded-full border border-white/10 sm:w-44 bg-white/[0.04] py-1.5 pl-9 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-300/50"
             />
           </div>
         </div>
       </div>
 
       <div className="max-h-[520px] overflow-auto rounded-xl border border-white/[0.06]">
-        <table className="w-full text-left text-[13px]">
+        <table className="w-full min-w-[640px] text-left text-[13px]">
           <thead className="sticky top-0 bg-[#0b1526]/95 backdrop-blur">
             <tr className="text-[11px] uppercase tracking-wider text-slate-500">
               <th className="px-4 py-3 font-bold">Verdict</th>
