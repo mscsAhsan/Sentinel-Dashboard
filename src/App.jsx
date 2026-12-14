@@ -205,8 +205,8 @@ export default function App() {
       setLive((l) => ({
         ...l,
         error:
-          'Agent se rabta nahi ho raha. Check karo: sentinel_agent.py is PC par admin PowerShell mein chal raha hai, ' +
-          'aur dashboard bhi isi PC ke browser mein khula hai. Agar browser phir bhi rokay to dashboard ko locally chalao (npm run dev).',
+          'Cannot reach the agent. Check that sentinel_agent.py is running on this PC in an admin PowerShell, ' +
+          'and that the dashboard is open in a browser on the same PC. If the browser still blocks it, run the dashboard locally (npm run dev).',
       }));
     } finally {
       liveBusyRef.current = false;
@@ -218,7 +218,7 @@ export default function App() {
     if (!current?.ready) {
       setNotice({
         type: 'warn',
-        text: 'Live capture ke liye pehle model files load karo (Models & Settings mein green Ready status), phir Connect dabao.',
+        text: 'Load the model files first (green Ready status in Models & Settings), then press Connect for live capture.',
       });
       setView('models');
       return;
