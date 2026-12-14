@@ -55,7 +55,7 @@ export default function Sidebar({ view, setView, bundle, demo }) {
           </div>
           <p className="mt-2 text-xs leading-relaxed text-slate-400">
             {ready
-              ? 'Binary + multiclass LightGBM running in your browser (ONNX).'
+              ? 'Binary + multiclass LightGBM running in your browser.'
               : 'Add the model files in Models & Settings to run real predictions.'}
           </p>
           {demo && (

@@ -88,7 +88,7 @@ export default function ModelManager({ bundle, reloadModels }) {
                     fileInputs.current[spec.key] = el;
                   }}
                   type="file"
-                  accept={spec.kind === 'onnx' ? '.onnx' : '.json,application/json'}
+                  accept={spec.kind === 'model' ? '.json,.onnx,application/json' : '.json,application/json'}
                   className="hidden"
                   onChange={(e) => {
                     upload(spec, e.target.files?.[0]);
@@ -117,12 +117,12 @@ export default function ModelManager({ bundle, reloadModels }) {
 
         <div className="mt-5 rounded-2xl bg-indigo-400/[0.07] p-4 ring-1 ring-indigo-300/20">
           <p className="flex items-center gap-2 text-sm font-bold text-indigo-100">
-            <FolderGit2 className="h-4 w-4" /> How to get the .onnx files from Colab
+            <FolderGit2 className="h-4 w-4" /> How to get the model files from Colab
           </p>
           <p className="mt-1.5 text-[13px] leading-relaxed text-slate-300">
-            Browsers cannot run .joblib files, so convert the two trained models to ONNX once in Colab (full snippet in the
-            repo README), download <span className="font-mono">binary_model.onnx</span> and{' '}
-            <span className="font-mono">multiclass_model.onnx</span>, then either upload them above or commit them to{' '}
+            Browsers cannot run .joblib files, so export the two trained models to JSON once in Colab (full snippet in the
+            repo README - nothing to install), download <span className="font-mono">binary_model.json</span> and{' '}
+            <span className="font-mono">multiclass_model.json</span>, then either upload them above or commit them to{' '}
             <span className="font-mono">public/models/</span> together with{' '}
             <span className="font-mono">features.json</span> and <span className="font-mono">top20_features.json</span>.
             Vercel serves them as static files and predictions run in the visitor's browser - no backend needed.

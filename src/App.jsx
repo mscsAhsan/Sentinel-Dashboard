@@ -10,6 +10,7 @@ import UploadPanel from './components/UploadPanel.jsx';
 import Analyst from './components/Analyst.jsx';
 import ModelManager from './components/ModelManager.jsx';
 import ThreatFeed from './components/ThreatFeed.jsx';
+import LiveCapture from './components/LiveCapture.jsx';
 import { loadModelBundle, predictRows } from './lib/onnx.js';
 import { generateDemoVerdicts } from './lib/demo.js';
 import { summariseStats } from './lib/cohere.js';
@@ -46,7 +47,18 @@ export default function App() {
   const [avgLatencyMs, setAvgLatencyMs] = useState(0);
   const [notice, setNotice] = useState(null);
   const [clock, setClock] = useState(new Date());
+  const [live, setLive] = useState({
+    connected: false,
+    url: 'http://127.0.0.1:8765',
+    error: null,
+    agent: null,
+    received: 0,
+  });
   const bundleRef = useRef(null);
+  const liveTimerRef = useRef(null);
+  const liveSinceRef = useRef(0);
+  const liveBusyRef = useRef(false);
+  const verdictCountRef = useRef(0);
 
   const reloadModels = useCallback(async () => {
     const b = await loadModelBundle();
@@ -77,7 +89,15 @@ export default function App() {
   const revealed = useMemo(() => verdicts.slice(0, revealedCount), [verdicts, revealedCount]);
   const stats = useMemo(() => summariseStats(revealed, analyst), [revealed, analyst]);
 
+  const disconnectLive = useCallback(() => {
+    if (liveTimerRef.current) clearInterval(liveTimerRef.current);
+    liveTimerRef.current = null;
+    setLive((l) => ({ ...l, connected: false, agent: null }));
+  }, []);
+
   const startStream = (rows, { isDemo, name, latency }) => {
+    disconnectLive();
+    verdictCountRef.current = rows.length;
     setVerdicts(rows);
     setRevealedCount(0);
     setAnalyst({});
@@ -148,6 +168,75 @@ export default function App() {
         setNotice({ type: 'error', text: `CSV parse error: ${e.message}` });
       },
     });
+  };
+
+  // Live capture: poll the local agent for completed flows, score them with
+  // the in-browser models and append them to the stream in real time.
+  const pollLive = useCallback(async (baseUrl) => {
+    if (liveBusyRef.current) return;
+    liveBusyRef.current = true;
+    try {
+      const [flowsRes, statusRes] = await Promise.all([
+        fetch(`${baseUrl}/api/flows?since=${liveSinceRef.current}`),
+        fetch(`${baseUrl}/api/status`),
+      ]);
+      if (!flowsRes.ok || !statusRes.ok) throw new Error(`Agent answered ${flowsRes.status}`);
+      const flowsData = await flowsRes.json();
+      const agent = await statusRes.json();
+      liveSinceRef.current = flowsData.lastSeq;
+      setLive((l) => ({ ...l, agent, error: null }));
+
+      const rows = (flowsData.flows || []).map((r) => ({
+        ...r,
+        Label: '', // live traffic has no ground-truth label
+        Timestamp: r._ts ? new Date(r._ts * 1000).toISOString() : r.Timestamp,
+      }));
+      if (rows.length > 0 && bundleRef.current?.ready) {
+        const { verdicts: scored, avgLatencyMs: latency } = await predictRows(rows, bundleRef.current);
+        const offset = verdictCountRef.current;
+        const shifted = scored.map((v, i) => ({ ...v, id: offset + i }));
+        verdictCountRef.current += shifted.length;
+        setVerdicts((prev) => [...prev, ...shifted].slice(-20000));
+        setRevealedCount(verdictCountRef.current);
+        setAvgLatencyMs(latency);
+        setLive((l) => ({ ...l, received: l.received + shifted.length }));
+      }
+    } catch (e) {
+      setLive((l) => ({
+        ...l,
+        error:
+          'Agent se rabta nahi ho raha. Check karo: sentinel_agent.py is PC par admin PowerShell mein chal raha hai, ' +
+          'aur dashboard bhi isi PC ke browser mein khula hai. Agar browser phir bhi rokay to dashboard ko locally chalao (npm run dev).',
+      }));
+    } finally {
+      liveBusyRef.current = false;
+    }
+  }, []);
+
+  const connectLive = () => {
+    const current = bundleRef.current;
+    if (!current?.ready) {
+      setNotice({
+        type: 'warn',
+        text: 'Live capture ke liye pehle model files load karo (Models & Settings mein green Ready status), phir Connect dabao.',
+      });
+      setView('models');
+      return;
+    }
+    const baseUrl = live.url.replace(/\/+$/, '');
+    setNotice(null);
+    setPlaying(false);
+    setVerdicts([]);
+    setRevealedCount(0);
+    setAnalyst({});
+    setSelected(null);
+    setDemo(false);
+    setSourceName('Live capture - this PC');
+    verdictCountRef.current = 0;
+    liveSinceRef.current = 0;
+    setLive((l) => ({ ...l, connected: true, error: null, agent: null, received: 0 }));
+    pollLive(baseUrl);
+    liveTimerRef.current = setInterval(() => pollLive(baseUrl), 2000);
   };
 
   const [title, subtitle] = VIEW_TITLES[view];
@@ -223,6 +312,12 @@ export default function App() {
 
           {view === 'dashboard' && (
             <>
+              <LiveCapture
+                live={live}
+                setUrl={(url) => setLive((l) => ({ ...l, url }))}
+                onConnect={connectLive}
+                onDisconnect={disconnectLive}
+              />
               <StatCards stats={stats} avgLatencyMs={avgLatencyMs} demo={demo} />
               {verdicts.length === 0 && (
                 <div className="glass animate-fadeUp flex flex-wrap items-center gap-4 p-6">
@@ -265,6 +360,12 @@ export default function App() {
 
           {view === 'analyse' && (
             <>
+              <LiveCapture
+                live={live}
+                setUrl={(url) => setLive((l) => ({ ...l, url }))}
+                onConnect={connectLive}
+                onDisconnect={disconnectLive}
+              />
               <UploadPanel
                 bundle={bundle}
                 onFile={onFile}

@@ -9,19 +9,19 @@ ort.env.wasm.numThreads = 1;
 export const MODEL_FILES = [
   {
     key: 'binary',
-    file: 'binary_model.onnx',
+    file: 'binary_model.json',
     label: 'Binary model (benign vs attack)',
-    kind: 'onnx',
+    kind: 'model',
     required: true,
-    hint: 'Converted from binary_LightGBM_random.joblib',
+    hint: 'Exported from binary_LightGBM_random.joblib with the README snippet (JSON, no install needed)',
   },
   {
     key: 'multi',
-    file: 'multiclass_model.onnx',
+    file: 'multiclass_model.json',
     label: 'Multiclass model (attack family)',
-    kind: 'onnx',
+    kind: 'model',
     required: true,
-    hint: 'Converted from multi_LightGBM_top20.joblib',
+    hint: 'Exported from multi_LightGBM_top20.joblib with the README snippet (JSON, no install needed)',
   },
   {
     key: 'features',
@@ -93,6 +93,7 @@ export async function loadModelBundle(onStatus) {
     let source = buf ? 'upload' : null;
     if (!buf) {
       buf = await fetchRepoFile(spec.file);
+      if (!buf && spec.kind === 'model') buf = await fetchRepoFile(spec.file.replace('.json', '.onnx'));
       source = buf ? 'repo' : null;
     }
     raw[spec.key] = buf;
@@ -107,14 +108,22 @@ export async function loadModelBundle(onStatus) {
 
   let binarySession = null;
   let multiSession = null;
+  let binaryJson = null;
+  let multiJson = null;
   let error = null;
+  const asJsonModel = (buf) => {
+    const parsed = buf ? parseJsonBuffer(buf) : null;
+    return parsed && parsed.format === 'sentinel-lgbm-json-v1' && Array.isArray(parsed.trees) ? parsed : null;
+  };
   try {
-    if (raw.binary) {
+    binaryJson = asJsonModel(raw.binary);
+    multiJson = asJsonModel(raw.multi);
+    if (raw.binary && !binaryJson) {
       binarySession = await ort.InferenceSession.create(new Uint8Array(raw.binary), {
         executionProviders: ['wasm'],
       });
     }
-    if (raw.multi) {
+    if (raw.multi && !multiJson) {
       multiSession = await ort.InferenceSession.create(new Uint8Array(raw.multi), {
         executionProviders: ['wasm'],
       });
@@ -124,15 +133,15 @@ export async function loadModelBundle(onStatus) {
   }
 
   const ready = !!(
-    binarySession &&
-    multiSession &&
+    (binarySession || binaryJson) &&
+    (multiSession || multiJson) &&
     Array.isArray(features) &&
     features.length > 0 &&
     Array.isArray(top20) &&
     top20.length > 0
   );
 
-  return { status, ready, error, binarySession, multiSession, features, top20, classes, reference };
+  return { status, ready, error, binarySession, multiSession, binaryJson, multiJson, features, top20, classes, reference };
 }
 
 function pickProbabilities(outputs, batchSize) {
@@ -145,6 +154,43 @@ function pickProbabilities(outputs, batchSize) {
     }
   }
   return null;
+}
+
+// Pure-JS LightGBM inference for JSON-exported models (README snippet).
+// Verified to match LightGBM predict_proba exactly on binary + multiclass.
+function jsonPredict(model, matrix, rows, cols) {
+  const k = model.num_class > 1 ? model.num_class : 1;
+  const outCols = k === 1 ? 2 : k;
+  const data = new Float32Array(rows * outCols);
+  for (let i = 0; i < rows; i++) {
+    const raw = new Array(k).fill(0);
+    model.trees.forEach((nodes, ti) => {
+      let n = 0;
+      for (;;) {
+        const node = nodes[n];
+        if (node[0] === -1) { raw[ti % k] += node[4]; break; }
+        const v = matrix[i * cols + node[0]];
+        n = !Number.isFinite(v) ? (node[5] ? node[2] : node[3]) : (v <= node[1] ? node[2] : node[3]);
+      }
+    });
+    if (k === 1) {
+      const p = 1 / (1 + Math.exp(-raw[0]));
+      data[i * 2] = 1 - p; data[i * 2 + 1] = p;
+    } else {
+      const mx = Math.max(...raw);
+      let sum = 0;
+      const ex = raw.map((v) => { const e = Math.exp(v - mx); sum += e; return e; });
+      ex.forEach((e, c) => { data[i * k + c] = e / sum; });
+    }
+  }
+  return { data, cols: outCols };
+}
+
+async function runModel(bundle, which, matrix, rows, cols) {
+  const json = which === 'binary' ? bundle.binaryJson : bundle.multiJson;
+  if (json) return jsonPredict(json, matrix, rows, cols);
+  const session = which === 'binary' ? bundle.binarySession : bundle.multiSession;
+  return runSession(session, matrix, rows, cols);
 }
 
 async function runSession(session, matrix, rows, cols) {
@@ -198,8 +244,8 @@ export async function predictRows(rows, bundle, onProgress) {
       });
     });
 
-    const binOut = await runSession(bundle.binarySession, binMatrix, n, features.length);
-    const multiOut = await runSession(bundle.multiSession, multiMatrix, n, top20.length);
+    const binOut = await runModel(bundle, 'binary', binMatrix, n, features.length);
+    const multiOut = await runModel(bundle, 'multi', multiMatrix, n, top20.length);
     if (!binOut || !multiOut) throw new Error('Model output format not recognised. Re-export with the README snippet.');
 
     slice.forEach((row, i) => {

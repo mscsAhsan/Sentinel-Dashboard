@@ -4,7 +4,8 @@ Mini-SIEM dashboard for the Sentinel project (Group D, ITU): an explainable
 network intrusion detection system trained on CIC-IDS2017.
 
 **Stack:** Vite + React + Tailwind CSS + Recharts. Models run **inside the
-browser** with ONNX Runtime Web, so the site deploys on Vercel as a pure
+browser** (JSON-exported LightGBM trees traversed in JavaScript; ONNX files
+are also accepted), so the site deploys on Vercel as a pure
 static site - no backend, no server costs, and uploaded flow files never
 leave the visitor's device.
 
@@ -24,6 +25,12 @@ leave the visitor's device.
   Cohere key.
 - **Demo mode** - synthetic traffic (clearly labelled) to explore the UI
   before the real model files are added.
+- **Live Capture** - connect to the Sentinel Live Agent running on your own
+  PC (`sentinel_agent.py`, Scapy + Npcap) and watch your real network flows
+  being scored in real time. The agent serves completed flows on
+  `http://127.0.0.1:8765`; the dashboard polls it every 2 seconds. The
+  dashboard must be open in a browser on the same PC. A flow appears a few
+  seconds after it ends (idle timeout).
 
 ## Run locally
 
@@ -41,13 +48,14 @@ npm run dev
 
 ## Model files - where they go
 
-Browsers cannot run `.joblib` files, so the two trained models are converted
-to **ONNX** once (snippet below) and placed in **`public/models/`**:
+Browsers cannot run `.joblib` files, so the two trained models are exported
+to **JSON** once (snippet below, nothing to install) and placed in
+**`public/models/`**:
 
 | File | Source | Required |
 |---|---|---|
-| `public/models/binary_model.onnx` | converted from `binary_LightGBM_random.joblib` | yes |
-| `public/models/multiclass_model.onnx` | converted from `multi_LightGBM_top20.joblib` | yes |
+| `public/models/binary_model.json` | exported from `binary_LightGBM_random.joblib` | yes |
+| `public/models/multiclass_model.json` | exported from `multi_LightGBM_top20.joblib` | yes |
 | `public/models/features.json` | `sentinel_outputs/features.json` | yes |
 | `public/models/top20_features.json` | `sentinel_outputs/top20_features.json` | yes |
 | `public/models/classes.json` | label-encoder class names | optional |
@@ -57,42 +65,60 @@ Commit those files and every visitor gets real predictions. Alternatively,
 open the deployed site -> **Models & Settings** -> upload the same files;
 uploads are stored in that browser (IndexedDB) and override the repo copies.
 
-### Colab conversion snippet
+### Colab export snippet (nothing to install)
 
-Run this in the same Colab notebook after training (it uses the saved
-`sentinel_outputs` folder and the `sample` / `TOP20` variables):
+Run this in the same Colab notebook after training. It only uses `joblib`
+and `json`, which are already there - no Hummingbird/ONNX conversion, no
+version conflicts. The dashboard traverses these trees in JavaScript;
+probabilities were verified to match LightGBM `predict_proba` exactly.
 
 ```python
-!pip -q install hummingbird-ml onnx
 import joblib, json
-import numpy as np
-import hummingbird.ml as hb
+
+def export_model(model, path):
+    dump = model.booster_.dump_model()
+    trees = []
+    for t in dump["tree_info"]:
+        nodes = []
+        def walk(node):
+            idx = len(nodes); nodes.append(None)
+            if "leaf_value" in node:
+                nodes[idx] = [-1, 0, -1, -1, node["leaf_value"], 1]
+            else:
+                left = walk(node["left_child"]); right = walk(node["right_child"])
+                nodes[idx] = [node["split_feature"], node["threshold"], left, right, 0,
+                              1 if node.get("default_left", True) else 0]
+            return idx
+        walk(t["tree_structure"]); trees.append(nodes)
+    json.dump({"format": "sentinel-lgbm-json-v1", "objective": dump.get("objective", ""),
+               "num_class": int(dump.get("num_class", 1)), "trees": trees},
+              open(path, "w"), separators=(",", ":"))
 
 binary = joblib.load("sentinel_outputs/binary_LightGBM_random.joblib")
 multi = joblib.load("sentinel_outputs/multi_LightGBM_top20.joblib")
-features = json.load(open("sentinel_outputs/features.json"))
-top20 = json.load(open("sentinel_outputs/top20_features.json"))
-
-hb.convert(binary, "onnx", np.zeros((1, len(features)), dtype=np.float32)).save("binary_model.onnx")
-hb.convert(multi, "onnx", np.zeros((1, len(top20)), dtype=np.float32)).save("multiclass_model.onnx")
+export_model(binary, "binary_model.json")
+export_model(multi, "multiclass_model.json")
 
 # class names (optional - the dashboard defaults to the same order)
 enc = joblib.load("sentinel_outputs/multi_label_encoder.joblib")
 json.dump(list(enc.classes_), open("classes.json", "w"), indent=2)
 
 # benign reference quantiles for plain-language explanations (optional)
+top20 = json.load(open("sentinel_outputs/top20_features.json"))
 ref = sample.loc[sample["Label"] == "BENIGN", top20].quantile([0.01, 0.1, 0.5, 0.9, 0.99])
 reference = {f: {str(q): float(ref.loc[q, f]) for q in ref.index} for f in top20}
 json.dump(reference, open("benign_reference.json", "w"), indent=2)
 
-print("Done - download binary_model.onnx, multiclass_model.onnx, classes.json, benign_reference.json")
+print("Done - download binary_model.json, multiclass_model.json, classes.json, benign_reference.json")
 ```
 
 Then download those four files from Colab and put them in `public/models/`
 (along with `features.json` and `top20_features.json` from `sentinel_outputs`).
+Expected size: roughly 0.3 MB (binary) + 1.6 MB (multiclass) for 300-tree
+models - small enough to commit to GitHub.
 
 > Tip: run the notebook once with `QUICK = False` so the deployed models are
-> trained on the full sample, then convert and commit those.
+> trained on the full sample, then export and commit those.
 
 ## Cohere API key (AI Analyst)
 
