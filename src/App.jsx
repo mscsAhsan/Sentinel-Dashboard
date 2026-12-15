@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Papa from 'papaparse';
-import { Shield, LayoutDashboard, ScanSearch, Bot, Boxes, TriangleAlert, X } from 'lucide-react';
+import { Shield, LayoutDashboard, ScanSearch, Bot, Boxes, TriangleAlert, X, Download, RotateCcw } from 'lucide-react';
 import Sidebar from './components/Sidebar.jsx';
 import StatCards from './components/StatCards.jsx';
 import { AttacksOverTime, FamilyDonut, TopSourceIps, LiveTrafficChart } from './components/Charts.jsx';
@@ -246,6 +246,45 @@ export default function App() {
     liveTimerRef.current = setInterval(() => pollLive(baseUrl), 2000);
   };
 
+  // Download the current session (revealed verdicts) as a CSV report.
+  const saveSession = () => {
+    const rows = verdicts.slice(0, revealedCount);
+    if (rows.length === 0) return;
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const header = ['id', 'timestamp', 'source_ip', 'source_port', 'destination_ip', 'destination_port',
+      'true_label', 'verdict', 'family', 'family_confidence', 'attack_probability', 'analyst_decision'];
+    const lines = rows.map((v) => [
+      v.id, v.timestamp, v.srcIp, v.srcPort, v.dstIp, v.dstPort,
+      v.trueLabel, v.verdict, v.family,
+      v.familyProb?.toFixed(4), v.pAttack?.toFixed(4), analyst[v.id] || '',
+    ].map(esc).join(','));
+    const blob = new Blob([[header.join(','), ...lines].join('\n')], { type: 'text/csv' });
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `sentinel-session-${stamp}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  // Clear everything and start from scratch: verdicts, charts, live feed.
+  const startFresh = () => {
+    if (verdicts.length > 0 && !window.confirm('Clear all current data and start from scratch? Save the session first if you need it.')) return;
+    disconnectLive();
+    setPlaying(false);
+    setVerdicts([]);
+    setRevealedCount(0);
+    setAnalyst({});
+    setSelected(null);
+    setDemo(false);
+    setSourceName('');
+    setAvgLatencyMs(0);
+    setNotice(null);
+    setLiveSeries([]);
+    verdictCountRef.current = 0;
+    liveSinceRef.current = 0;
+  };
+
   const [title, subtitle] = VIEW_TITLES[view];
 
   return (
@@ -264,7 +303,26 @@ export default function App() {
               <h1 className="text-lg font-extrabold text-white sm:text-xl">{title}</h1>
               <p className="hidden text-xs text-slate-400 sm:block">{subtitle}</p>
             </div>
-            <div className="ml-auto flex items-center gap-3">
+                        <div className="ml-auto flex items-center gap-2 sm:gap-3">
+              {(verdicts.length > 0 || live.connected) && (
+                <>
+                  <button
+                    onClick={saveSession}
+                    disabled={revealedCount === 0}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.05] px-3 py-1.5 text-[11px] font-bold text-slate-200 ring-1 ring-white/10 transition hover:bg-white/[0.1] disabled:opacity-40"
+                    title="Download the current session as a CSV report"
+                  >
+                    <Download className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Save session</span>
+                  </button>
+                  <button
+                    onClick={startFresh}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-rose-400/10 px-3 py-1.5 text-[11px] font-bold text-rose-200 ring-1 ring-rose-300/30 transition hover:bg-rose-400/20"
+                    title="Clear all data and start from scratch"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Start fresh</span>
+                  </button>
+                </>
+              )}
               {demo && verdicts.length > 0 && (
                 <span className="hidden rounded-full bg-amber-400/10 px-3 py-1.5 text-[11px] font-bold text-amber-200 ring-1 ring-amber-300/30 sm:inline">
                   Demo data - synthetic

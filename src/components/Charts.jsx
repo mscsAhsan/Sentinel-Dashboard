@@ -98,8 +98,13 @@ export function LiveTrafficChart({ series, connected }) {
       .filter((p) => p.t >= cutoff)
       .map((p) => ({
         time: new Date(p.t).toLocaleTimeString([], { minute: '2-digit', second: '2-digit' }),
-        flows: p.flows,
-        attacks: p.attacks,
+        // Cap the plotted height: a reconnect can deliver thousands of
+        // backlog flows in one poll, which would crush the live line flat.
+        // The real counts stay in rawFlows/rawAttacks for the tooltip.
+        flows: Math.min(p.flows, 60),
+        attacks: Math.min(p.attacks, 60),
+        rawFlows: p.flows,
+        rawAttacks: p.attacks,
       }));
   }, [series]);
   const last = data[data.length - 1];
@@ -109,7 +114,7 @@ export function LiveTrafficChart({ series, connected }) {
       title="Live traffic from agent"
       sub={
         connected
-          ? `Flows and attacks received every 2 seconds${last ? ` - latest: ${last.flows} flows, ${last.attacks} attacks` : ''}`
+          ? `Flows and attacks received every 2 seconds${last ? ` - latest: ${last.rawFlows} flows, ${last.rawAttacks} attacks` : ''}`
           : 'Connect Live Capture to see your PC traffic here in real time'
       }
     >
@@ -131,7 +136,13 @@ export function LiveTrafficChart({ series, connected }) {
             <CartesianGrid stroke="rgba(148,184,255,.09)" vertical={false} />
             <XAxis dataKey="time" tick={{ fill: '#7d8ea8', fontSize: 11 }} tickLine={false} axisLine={false} minTickGap={40} />
             <YAxis tick={{ fill: '#7d8ea8', fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
-            <Tooltip contentStyle={tooltipStyle} />
+            <Tooltip
+              contentStyle={tooltipStyle}
+              formatter={(value, name, item) => [
+                name === 'Flows / 2s' ? item.payload.rawFlows : item.payload.rawAttacks,
+                name,
+              ]}
+            />
             <Area type="monotone" dataKey="flows" stroke="#22d3ee" strokeWidth={2.2} fill="url(#liveFlowsFill)" name="Flows / 2s" isAnimationActive={false} />
             <Area type="monotone" dataKey="attacks" stroke="#fb4d6d" strokeWidth={2.4} fill="url(#liveAttacksFill)" name="Attacks / 2s" isAnimationActive={false} />
           </AreaChart>
