@@ -300,11 +300,15 @@ export function explainVerdict(verdict, bundle) {
     if (!r) continue;
     const median = r['0.5'] ?? r.median;
     if (median === undefined) continue;
+    const q99 = r['0.99'] ?? r.p99;
+    const q90 = r['0.9'] ?? r.p90;
+    const q10 = r['0.1'] ?? r.p10;
+    const q01 = r['0.01'] ?? r.p1;
     let level = null;
-    if (r['0.99'] !== undefined && value > r['0.99']) level = 'very high';
-    else if (r['0.9'] !== undefined && value > r['0.9']) level = 'high';
-    else if (r['0.01'] !== undefined && value < r['0.01']) level = 'very low';
-    else if (r['0.1'] !== undefined && value < r['0.1']) level = 'low';
+    if (q99 !== undefined && value > q99) level = 'very high';
+    else if (q90 !== undefined && value > q90) level = 'high';
+    else if (q01 !== undefined && value < q01) level = 'very low';
+    else if (q10 !== undefined && value < q10) level = 'low';
     if (level) {
       reasons.push({
         feature,
